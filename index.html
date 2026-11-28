@@ -324,11 +324,12 @@ body.is-admin #printBtn{display:inline-block}
 </header>
 <div id="adminBar">
   <span id="adminStatus">زائر</span>
-  <span id="loginBox">
-    <input id="adminEmail" type="email" placeholder="بريد المدير" autocomplete="email">
-    <button id="sendLinkBtn" type="button">أرسل رابط الدخول</button>
+  <button id="openPinBtn" type="button" class="ghost">دخول المدير</button>
+  <span id="pinBox" style="display:none">
+    <input id="pinInput" type="password" inputmode="numeric" placeholder="الرقم السري" autocomplete="off">
+    <button id="pinBtn" type="button">تحقق</button>
   </span>
-  <button id="logoutBtn" class="ghost" type="button" style="display:none">خروج</button>
+  <button id="lockBtn" class="ghost" type="button" style="display:none">خروج</button>
   <button id="printBtn" type="button">طباعة</button>
   <span id="adminMsg" class="msg"></span>
 </div>
@@ -597,37 +598,47 @@ $("#sq").addEventListener("input",()=>{clearTimeout(sTimer);sTimer=setTimeout(do
 window.addEventListener("scroll",()=>{$("#toTop").style.display=window.scrollY>900?"block":"none";});
 $("#toTop").onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
-  var SB_URL="https://lzadmbjhcxqvafykntsp.supabase.co";
-  var SB_KEY="sb_publishable_X4VEzOBLuT8d-b7Tsz9IJQ_1QHW9BIe";
-  var ADMIN_EMAIL="ammar2525@gmail.com";
-  var sb=window.supabase.createClient(SB_URL,SB_KEY);
+  var HASH="d931a74fe3bb28deee7f370e404c97740113e325b75c41335fe7798fbbbb67cc";
   var $=function(id){return document.getElementById(id)};
-  function isAdmin(u){return !!u && (u.email||"").toLowerCase()===ADMIN_EMAIL}
-  function render(session){
-    var u=session&&session.user;
-    var admin=isAdmin(u);
-    document.body.classList.toggle("is-admin",admin);
-    $("adminStatus").textContent = u ? (admin?"مرحباً، المدير":"مسجّل بحساب غير مخوّل") : "زائر";
-    $("loginBox").style.display = u ? "none" : "inline-block";
-    $("logoutBtn").style.display = u ? "inline-block" : "none";
+  async function sha256(text){
+    var buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,"0")}).join("");
   }
-  sb.auth.getSession().then(function(r){render(r.data.session)});
-  sb.auth.onAuthStateChange(function(_e,session){render(session)});
-  $("sendLinkBtn").addEventListener("click",function(){
-    var email=($("adminEmail").value||"").trim().toLowerCase();
-    if(!email){$("adminMsg").textContent="اكتب البريد أولاً";return}
-    if(email!==ADMIN_EMAIL){$("adminMsg").textContent="هذا البريد غير مخوّل بالدخول";return}
-    $("adminMsg").textContent="جارٍ الإرسال...";
-    sb.auth.signInWithOtp({email:email,options:{emailRedirectTo:location.href.split("#")[0]}})
-      .then(function(r){
-        $("adminMsg").textContent = r.error ? ("تعذّر الإرسال: "+r.error.message) : "أرسلنا رابط الدخول إلى بريدك";
-      });
+  function setUnlocked(on){
+    document.body.classList.toggle("is-admin",on);
+    $("adminStatus").textContent = on ? "وضع المدير مفعّل" : "زائر";
+    $("openPinBtn").style.display = on ? "none" : "inline-block";
+    $("pinBox").style.display = "none";
+    $("lockBtn").style.display = on ? "inline-block" : "none";
+    $("adminMsg").textContent = "";
+  }
+  setUnlocked(sessionStorage.getItem("naeemAdmin")==="1");
+  $("openPinBtn").addEventListener("click",function(){
+    $("pinBox").style.display="inline-block";
+    $("pinInput").focus();
   });
-  $("logoutBtn").addEventListener("click",function(){sb.auth.signOut()});
-  $("printBtn").addEventListener("click",function(){window.print()});
+  async function check(){
+    var v=$("pinInput").value;
+    if(!v) return;
+    var h=await sha256(v);
+    if(h===HASH){
+      sessionStorage.setItem("naeemAdmin","1");
+      $("pinInput").value="";
+      setUnlocked(true);
+    }else{
+      $("adminMsg").textContent="الرقم السري غير صحيح";
+      $("pinInput").value="";
+    }
+  }
+  $("pinBtn").addEventListener("click",check);
+  $("pinInput").addEventListener("keydown",function(e){ if(e.key==="Enter") check(); });
+  $("lockBtn").addEventListener("click",function(){
+    sessionStorage.removeItem("naeemAdmin");
+    setUnlocked(false);
+  });
+  $("printBtn").addEventListener("click",function(){ window.print(); });
 })();
 </script>
 </body></html>
