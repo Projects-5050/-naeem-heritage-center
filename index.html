@@ -311,6 +311,7 @@ mark{background:#FFE8A3}
 #adminBar input{font-family:inherit;font-size:14px;padding:6px 10px;border:1px solid #c9b98f;border-radius:8px;min-width:220px}
 #adminBar .msg{color:#56663d}
 #printBtn{display:none}
+body:not(.is-admin) [onclick*="print"]{display:none!important}
 body.is-admin #printBtn{display:inline-block}
 @media print{#adminBar{display:none!important}}
 </style>
@@ -602,6 +603,11 @@ $("#toTop").onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
 (function(){
   var HASH="d931a74fe3bb28deee7f370e404c97740113e325b75c41335fe7798fbbbb67cc";
   var $=function(id){return document.getElementById(id)};
+  var nativePrint=window.print.bind(window);
+  window.print=function(){
+    if(sessionStorage.getItem("naeemAdmin")==="1"){ nativePrint(); }
+    else { alert("الطباعة متاحة للمدير فقط"); }
+  };
   async function sha256(text){
     var buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
     return Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,"0")}).join("");
