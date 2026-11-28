@@ -304,6 +304,16 @@ mark{background:#FFE8A3}
 .wrap{margin:18px auto;border:1px solid #0F372B;border-radius:60px / 30px 60px 30px 60px / 60px 30px 60px 30px;box-shadow:inset 0 0 0 6px #EFE7DA,inset 0 0 0 7px #EB392B,0 14px 30px -22px rgba(15,55,43,.5);background:transparent;padding-left:clamp(22px,4vw,44px);padding-right:clamp(22px,4vw,44px)}
 @media (max-width:760px){.wrap{margin:10px 8px;padding-left:16px;padding-right:16px;box-shadow:inset 0 0 0 4px #EFE7DA,inset 0 0 0 5px #EB392B}}
 </style>
+<style id="adminCss">
+#adminBar{direction:rtl;display:flex;gap:10px;align-items:center;justify-content:flex-start;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid #e6dcc4;font-size:14px}
+#adminBar button{font-family:inherit;font-size:14px;border:1px solid #3d4a2c;background:#3d4a2c;color:#fff;border-radius:8px;padding:6px 14px;cursor:pointer}
+#adminBar button.ghost{background:transparent;color:#3d4a2c}
+#adminBar input{font-family:inherit;font-size:14px;padding:6px 10px;border:1px solid #c9b98f;border-radius:8px;min-width:220px}
+#adminBar .msg{color:#56663d}
+#printBtn{display:none}
+body.is-admin #printBtn{display:inline-block}
+@media print{#adminBar{display:none!important}}
+</style>
 </head>
 <body>
 <div class="logobar"><img class="logoC" alt="مركز النعيم الثقافي والتراثي"></div>
@@ -312,6 +322,16 @@ mark{background:#FFE8A3}
   <hr>
   <p>نبذة عامة عن النعيم، ثم المناطق الخمس: الشرقي · الوسطي · الجنوبي · الغربي · البرهامة</p>
 </header>
+<div id="adminBar">
+  <span id="adminStatus">زائر</span>
+  <span id="loginBox">
+    <input id="adminEmail" type="email" placeholder="بريد المدير" autocomplete="email">
+    <button id="sendLinkBtn" type="button">أرسل رابط الدخول</button>
+  </span>
+  <button id="logoutBtn" class="ghost" type="button" style="display:none">خروج</button>
+  <button id="printBtn" type="button">طباعة</button>
+  <span id="adminMsg" class="msg"></span>
+</div>
 <nav class="tabs" id="tabs"></nav>
 <main>
 <section class="view" id="v-intro"><div class="wrap" id="intro"></div></section>
@@ -576,5 +596,38 @@ $("#lq").addEventListener("input",renderLibList);
 $("#sq").addEventListener("input",()=>{clearTimeout(sTimer);sTimer=setTimeout(doSearch,250);});
 window.addEventListener("scroll",()=>{$("#toTop").style.display=window.scrollY>900?"block":"none";});
 $("#toTop").onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+  var SB_URL="https://lzadmbjhcxqvafykntsp.supabase.co";
+  var SB_KEY="sb_publishable_X4VEzOBLuT8d-b7Tsz9IJQ_1QHW9BIe";
+  var ADMIN_EMAIL="ammar2525@gmail.com";
+  var sb=window.supabase.createClient(SB_URL,SB_KEY);
+  var $=function(id){return document.getElementById(id)};
+  function isAdmin(u){return !!u && (u.email||"").toLowerCase()===ADMIN_EMAIL}
+  function render(session){
+    var u=session&&session.user;
+    var admin=isAdmin(u);
+    document.body.classList.toggle("is-admin",admin);
+    $("adminStatus").textContent = u ? (admin?"مرحباً، المدير":"مسجّل بحساب غير مخوّل") : "زائر";
+    $("loginBox").style.display = u ? "none" : "inline-block";
+    $("logoutBtn").style.display = u ? "inline-block" : "none";
+  }
+  sb.auth.getSession().then(function(r){render(r.data.session)});
+  sb.auth.onAuthStateChange(function(_e,session){render(session)});
+  $("sendLinkBtn").addEventListener("click",function(){
+    var email=($("adminEmail").value||"").trim().toLowerCase();
+    if(!email){$("adminMsg").textContent="اكتب البريد أولاً";return}
+    if(email!==ADMIN_EMAIL){$("adminMsg").textContent="هذا البريد غير مخوّل بالدخول";return}
+    $("adminMsg").textContent="جارٍ الإرسال...";
+    sb.auth.signInWithOtp({email:email,options:{emailRedirectTo:location.href.split("#")[0]}})
+      .then(function(r){
+        $("adminMsg").textContent = r.error ? ("تعذّر الإرسال: "+r.error.message) : "أرسلنا رابط الدخول إلى بريدك";
+      });
+  });
+  $("logoutBtn").addEventListener("click",function(){sb.auth.signOut()});
+  $("printBtn").addEventListener("click",function(){window.print()});
+})();
 </script>
 </body></html>
